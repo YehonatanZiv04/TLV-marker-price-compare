@@ -1,0 +1,290 @@
+<meta charset="utf-8">
+<title>השוואת מחירים תל אביב</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@500;700&display=swap">
+<style>
+  /* Layout: one narrow RTL column, three steps (search → list → where to shop), the answer highlighted like a receipt total */
+  :root {
+    --bg: #f4f6f3;
+    --surface: #ffffff;
+    --fg: #1b2420;
+    --muted: #5f6b65;
+    --line: #dfe5e0;
+    --accent: #0a7d4f;        /* shekel-green: the cheapest price */
+    --accent-soft: #e2f3ea;
+    --accent-fg: #ffffff;
+    --warn: #a3520c;
+    --font-display: "Rubik", "Heebo", "Segoe UI", Arial, sans-serif;
+    --font-body: "Heebo", "Segoe UI", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121815; --surface: #1a221e; --fg: #e6ece8; --muted: #9aa8a0; --line: #2c3631;
+      --accent: #3fc48a; --accent-soft: #183427; --accent-fg: #0b1510; --warn: #f0a35a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121815; --surface: #1a221e; --fg: #e6ece8; --muted: #9aa8a0; --line: #2c3631;
+    --accent: #3fc48a; --accent-soft: #183427; --accent-fg: #0b1510; --warn: #f0a35a;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: var(--font-body); font-size: 1rem; line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 760px; margin: 0 auto; padding-block: 20px 40px; display: grid; gap: 16px; direction: rtl; }
+  header { display: grid; gap: 4px; }
+  h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.75rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+  h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.15rem; margin: 0; }
+  .meta { color: var(--muted); font-size: .875rem; margin: 0; }
+  .step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+  .step-label { color: var(--muted); font-size: .75rem; letter-spacing: .04em; }
+
+  input[type=search] {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 12px;
+    border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  }
+  input[type=search]:focus-visible, button:focus-visible, .rank li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 8px; }
+  .add { background: var(--accent); color: var(--accent-fg); padding: 6px 14px; font-weight: 500; }
+  .ghost { background: none; color: var(--muted); padding: 2px 8px; font-size: 1.1rem; }
+  .ghost:hover { color: var(--fg); }
+
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  li:last-child { border-bottom: none; }
+  .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .sub { color: var(--muted); font-size: .85rem; }
+  .qty { display: flex; align-items: center; gap: 2px; }
+  .qty span { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  .num, .total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .total { font-weight: 700; }
+  .best { color: var(--accent); }
+  .miss { color: var(--warn); font-size: .85rem; }
+  .empty { color: var(--muted); padding: 6px 0; border: none; }
+
+  .winner { background: var(--accent-soft); border-radius: 8px; padding: 12px 14px; display: grid; gap: 2px; }
+  .winner .total { font-size: 1.6rem; font-family: var(--font-display); color: var(--accent); }
+  .rank li { cursor: pointer; padding: 10px 8px; border-radius: 8px; border-bottom: none; }
+  .rank li:hover { background: var(--bg); }
+  .rank li.sel { background: var(--accent-soft); }
+  .rank .pos { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.6em; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  td, th { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+  th { font-weight: 500; color: var(--muted); }
+  td.num, th.num { text-align: left; }
+  tr.sum th { color: var(--fg); font-weight: 700; border-bottom: none; }
+</style>
+
+<main>
+  <header>
+    <h1>השוואת מחירים בסופרים בתל אביב</h1>
+    <p class="meta" id="meta">טוען נתונים…</p>
+  </header>
+
+  <section class="step">
+    <h2>חפשו מוצר</h2>
+    <input type="search" id="q" placeholder="לדוגמה: במבה, קוטג׳, חלב, אסם…" autocomplete="off" aria-label="חיפוש מוצר">
+    <ul id="results"></ul>
+  </section>
+
+  <section class="step">
+    <h2>רשימת הקניות שלי</h2>
+    <ul id="cart"></ul>
+  </section>
+
+  <section class="step">
+    <h2>איפה הכי זול?</h2>
+    <div id="compare"></div>
+  </section>
+</main>
+
+<script>
+let DATA = null, BY_CODE = {}, BRANCHES = [];
+let cart = load();            // { barcode: quantity }
+let selected = null;          // branch the user clicked for details
+const EXAMPLE = { "7290000066318": 2, "7290004127329": 2, "7290011194246": 1 }; // Bamba, Cottage ×2
+
+const $ = id => document.getElementById(id);
+const fmt = n => "₪" + n.toFixed(2);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function load() { try { return JSON.parse(localStorage.getItem("cart")); } catch { return null; } }
+function save() { try { localStorage.setItem("cart", JSON.stringify(cart)); } catch {} }
+
+// Data format (see scripts/fetch_prices.py): each product is
+// [barcode, name, makerIndex, [[chainIndex, usualPrice, diffs, available], ...]]
+function unpack(row, makers) {
+  const byChain = [];
+  for (const e of row[3]) byChain[e[0]] = e;
+  const n = row[1];
+  // Words in the name, split on anything that isn't a letter (names look like "שוק.חלב" or "3%חלב")
+  const words = n.split(/[^\p{L}]+/u).filter(Boolean);
+  return { c: row[0], n, m: makers[row[2]], byChain, entries: row[3], words };
+}
+
+// How well one search word matches a product (lower is better, null = no match)
+function wordScore(p, q) {
+  if (p.n.startsWith(q)) return 0;                                   // "חלב 3% 1 ליטר"
+  if (p.words.some(w => w === q || (w.length === q.length + 1 && "הוב".includes(w[0]) && w.endsWith(q)))) return 1; // "...חלב..." / "החלב"
+  if (p.words.some(w => w.startsWith(q))) return 2;                  // "חלבון", "חלבי"
+  if (p.n.includes(q)) return 3;                                     // anywhere else in the name
+  if (p.m.includes(q)) return 4;                                     // manufacturer, e.g. "תנובה"
+  return null;
+}
+
+// Price of a product in one branch, or null if that branch doesn't sell it
+function priceAt(prod, ci, bi) {
+  const e = prod.byChain[ci];
+  if (!e) return null;
+  const [, usual, diffs = [], available] = e;
+  if (available !== undefined && Math.floor(available / 2 ** bi) % 2 === 0) return null;
+  for (let i = 0; i < diffs.length; i += 2) if (diffs[i] === bi) return diffs[i + 1];
+  return usual;
+}
+function cheapest(prod) {
+  return Math.min(...prod.entries.flatMap(e => [e[1], ...(e[2] || []).filter((_, i) => i % 2)]));
+}
+
+fetch("data/prices.json").then(r => r.json()).then(d => {
+  const products = d.products.map(row => unpack(row, d.makers));
+  DATA = { ...d, products };
+  for (const p of products) BY_CODE[p.c] = p;
+  d.chains.forEach((c, ci) => c.branches.forEach((b, bi) =>
+    BRANCHES.push({ ci, bi, key: ci + "-" + bi, chainName: c.name, name: b.name,
+                    address: /^unknown$/i.test(b.address.trim()) ? "" : b.address })));
+  // First visit: start with a small example list so the comparison is visible right away
+  if (!cart) cart = { ...EXAMPLE };
+  for (const code of Object.keys(cart)) if (!BY_CODE[code]) delete cart[code];
+  const [y, m, day] = d.updated.split("-");
+  $("meta").textContent = `${d.products.length.toLocaleString("he-IL")} מוצרים · ${BRANCHES.length} סניפים · ${d.chains.map(c => c.name).join(", ")} · מחירים מ-${day}.${m}.${y} · מקור: קבצי חוק שקיפות המחירים`;
+  renderAll();
+}).catch(() => { $("meta").textContent = "לא הצלחנו לטעון את המחירים. נסו לרענן את הדף."; });
+
+// ---------- Search ----------
+$("q").addEventListener("input", renderResults);
+function renderResults() {
+  const words = $("q").value.trim().split(/\s+/).filter(Boolean);
+  const box = $("results");
+  if (!words.length) { box.innerHTML = ""; return; }
+  if (!DATA) { box.innerHTML = `<li class="empty">המחירים עדיין נטענים…</li>`; return; }
+  // Rank: best word match first, then products sold by more chains (the common ones), then shorter names
+  const hits = [];
+  for (const p of DATA.products) {
+    let score = 0;
+    for (const w of words) { const s = wordScore(p, w); if (s === null) { score = null; break; } score += s; }
+    if (score !== null) hits.push([score, -p.entries.length, p.n.length, p]);
+  }
+  hits.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const top = hits.slice(0, 30).map(h => h[3]);
+  const more = hits.length > 30 ? `<li class="empty">ועוד ${hits.length - 30} תוצאות. הוסיפו מילה כדי לצמצם, למשל "חלב 3%".</li>` : "";
+  box.innerHTML = top.length ? top.map(p => `
+    <li><div class="name">${esc(p.n)}<div class="sub">${p.m ? esc(p.m) + " · " : ""}החל מ-<span class="num">${fmt(cheapest(p))}</span></div></div>
+    <button class="add" data-code="${esc(p.c)}">הוספה</button></li>`).join("") + more
+    : `<li class="empty">לא נמצאו מוצרים. נסו מילה אחרת או שם יצרן.</li>`;
+}
+$("results").addEventListener("click", e => {
+  const code = e.target.dataset.code;
+  if (code) { cart[code] = (cart[code] || 0) + 1; save(); renderAll(); }
+});
+
+// ---------- Shopping list ----------
+function renderCart() {
+  const codes = Object.keys(cart || {});
+  $("cart").innerHTML = codes.length ? codes.map(c => `
+    <li><div class="name">${esc(BY_CODE[c].n)}<div class="sub">${esc(BY_CODE[c].m)}</div></div>
+    <div class="qty"><button class="ghost" data-dec="${c}" aria-label="פחות">−</button><span>${cart[c]}</span>
+    <button class="ghost" data-inc="${c}" aria-label="יותר">+</button><button class="ghost" data-del="${c}" aria-label="הסרה">✕</button></div></li>`).join("")
+    : `<li class="empty">הרשימה ריקה. חפשו מוצרים והוסיפו אותם.</li>`;
+}
+$("cart").addEventListener("click", e => {
+  const d = e.target.dataset;
+  if (d.inc) cart[d.inc]++;
+  else if (d.dec) { if (--cart[d.dec] <= 0) delete cart[d.dec]; }
+  else if (d.del) delete cart[d.del];
+  else return;
+  save(); renderAll();
+});
+
+// ---------- Comparison ----------
+function renderCompare() {
+  const codes = Object.keys(cart || {});
+  if (!codes.length) { $("compare").innerHTML = `<div class="empty">הוסיפו מוצרים כדי לראות איזה סניף הכי זול.</div>`; return; }
+
+  const rows = BRANCHES.map(b => {
+    let total = 0;
+    const missing = [];
+    for (const c of codes) {
+      const pr = priceAt(BY_CODE[c], b.ci, b.bi);
+      if (pr == null) missing.push(BY_CODE[c].n); else total += pr * cart[c];
+    }
+    return { ...b, total, missing };
+  });
+  const byTotal = (a, b) => a.total - b.total;
+  // Only branches that sell everything can be compared fairly; the rest go in their own box
+  const full = rows.filter(r => !r.missing.length).sort(byTotal);
+  const partial = rows.filter(r => r.missing.length).sort((a, b) => a.missing.length - b.missing.length || byTotal(a, b));
+  const best = full[0];
+  if (!selected || !rows.find(r => r.key === selected)) selected = (best || partial[0]).key;
+
+  const item = (r, pos, cls) => `
+    <li data-sel="${r.key}" tabindex="0" class="${r.key === selected ? "sel" : ""}">
+      <span class="pos">${pos}</span>
+      <div class="name">${esc(r.chainName)} – ${esc(r.name)}${r.address ? `<div class="sub">${esc(r.address)}</div>` : ""}
+      ${r.missing.length ? `<div class="miss">לא כולל ${r.missing.length === 1 ? "מוצר אחד שחסר" : r.missing.length + " מוצרים שחסרים"} בסניף: ${esc(r.missing.slice(0, 3).join(", "))}${r.missing.length > 3 ? "…" : ""}</div>` : ""}</div>
+      <div class="total ${cls}">${fmt(r.total)}</div></li>`;
+
+  let html = "";
+  if (best) {
+    const worst = full[full.length - 1];
+    // Several branches can share the lowest price; name them all instead of picking one
+    const tied = full.filter(r => Math.abs(r.total - best.total) < 0.005);
+    const names = tied.map(r => `<b>${esc(r.chainName)} – ${esc(r.name)}</b>`).join("<br>");
+    html += `<div class="winner"><span class="sub">${tied.length > 1 ? `${tied.length} סניפים בתיקו על המחיר הנמוך ביותר` : "הכי זול"} מבין ${full.length} הסניפים שמוכרים את כל הרשימה</span>
+      ${names}${tied.length === 1 && best.address ? `<span class="sub">${esc(best.address)}</span>` : ""}
+      <span class="total">${fmt(best.total)}</span>
+      ${full.length > 1 ? `<span class="sub">חיסכון של <span class="num">${fmt(worst.total - best.total)}</span> לעומת היקר מביניהם</span>` : ""}</div>`;
+    html += `<ul class="rank">` + full.slice(0, 10).map((r, i) => item(r, (i + 1) + ".", r.total - best.total < 0.005 ? "best" : "")).join("") + `</ul>`;
+    if (full.length > 10) html += `<p class="sub">מוצגים 10 מתוך ${full.length} סניפים שמוכרים את כל הרשימה.</p>`;
+    // Branches that look cheaper only because something on the list is missing there
+    // (only branches missing a small part of the list, otherwise the total means little)
+    const maxMissing = Math.max(1, Math.floor(codes.length / 3));
+    const cheaperPartial = partial.filter(r => r.missing.length <= maxMissing && r.total < best.total).sort(byTotal).slice(0, 5);
+    if (cheaperPartial.length) {
+      html += `<h2>זולים יותר, אבל חסרים בהם מוצרים</h2>
+        <p class="sub">הסכום בסניפים האלה לא כולל את המוצרים החסרים, ולכן אי אפשר להשוות אותו ישירות.</p>
+        <ul class="rank">` + cheaperPartial.map(r => item(r, "", "")).join("") + `</ul>`;
+    }
+  } else {
+    html += `<div class="winner">אף סניף לא מוכר את כל המוצרים ברשימה. הסניפים מדורגים לפי כמה מוצרים חסרים, ואז לפי מחיר.</div>
+      <ul class="rank">` + partial.slice(0, 10).map((r, i) => item(r, (i + 1) + ".", "")).join("") + `</ul>`;
+  }
+  html += `<p class="sub">לחצו על סניף כדי לראות פירוט. המחירים הם המחירים הרגילים, בלי מבצעים.</p>`;
+
+  const s = rows.find(r => r.key === selected);
+  html += `<h2>פירוט: ${esc(s.chainName)} – ${esc(s.name)}</h2><div class="table-wrap"><table>
+    <tr><th>מוצר</th><th class="num">כמות</th><th class="num">מחיר</th></tr>` +
+    codes.map(c => { const pr = priceAt(BY_CODE[c], s.ci, s.bi);
+      return `<tr><td>${esc(BY_CODE[c].n)}</td><td class="num">${cart[c]}</td>
+      <td class="num">${pr == null ? `<span class="miss">לא נמכר</span>` : fmt(pr * cart[c])}</td></tr>`; }).join("") +
+    `<tr class="sum"><th>סה״כ</th><th></th><th class="num">${fmt(s.total)}</th></tr></table></div>`;
+  $("compare").innerHTML = html;
+}
+function pick(e) {
+  const li = e.target.closest("[data-sel]");
+  if (li) { selected = li.dataset.sel; renderCompare(); }
+}
+$("compare").addEventListener("click", pick);
+$("compare").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
+
+function renderAll() { renderResults(); renderCart(); renderCompare(); }
+</script>

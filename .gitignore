@@ -1,0 +1,14 @@
+# Downloaded price files (big, re-downloaded every day)
+raw/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Windows / editor clutter
+Thumbs.db
+desktop.ini
+.vscode/
